@@ -23,6 +23,9 @@ class CameraCaptureCubit extends Cubit<CameraCaptureState> {
   final ProcessCapturedPhotoUseCase _processPhoto;
   final DeletePhotoFile _deletePhoto;
   final PhotoCaptureSettings _settings;
+
+  /// Most photos one session takes; null for no limit.
+  final int? maxCount;
   final DateTime Function() _now;
 
   Future<void>? _opening;
@@ -48,6 +51,7 @@ class CameraCaptureCubit extends Cubit<CameraCaptureState> {
     required ProcessCapturedPhotoUseCase processPhoto,
     PhotoCaptureSettings settings = const PhotoCaptureSettings(),
     DeletePhotoFile? deletePhoto,
+    this.maxCount,
     DateTime Function()? now,
   }) : _camera = camera,
        _orientationTracker = orientationTracker,
@@ -135,12 +139,18 @@ class CameraCaptureCubit extends Cubit<CameraCaptureState> {
   /// Takes a photo and processes it in the background, so the next one can be taken right away.
   /// Completes once the camera has taken the frame; [finish] waits for the processing.
   Future<void> capture() async {
-    if (!state.canCapture || _isFinishing) return;
+    if (!state.canCapture || _isFinishing || _isFull) return;
     final shutterReleased = Completer<void>();
     final pending = _capture(shutterReleased);
     _pendingPhotos.add(pending);
     unawaited(pending.whenComplete(() => _pendingPhotos.remove(pending)));
     await shutterReleased.future;
+  }
+
+  /// Photos taken plus those still being taken or processed reach [maxCount].
+  bool get _isFull {
+    final limit = maxCount;
+    return limit != null && state.photos.length + _pendingPhotos.length >= limit;
   }
 
   Future<void> _capture(Completer<void> shutterReleased) async {

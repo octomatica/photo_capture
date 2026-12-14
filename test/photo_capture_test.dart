@@ -90,13 +90,18 @@ void main() {
     WidgetTester tester,
     PhotoCapture capture, {
     int minCount = 0,
+    int? maxCount,
   }) async {
     late Future<List<String>> result;
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
           builder: (context) => TextButton(
-            onPressed: () => result = capture.takePhotos(context, minCount: minCount),
+            onPressed: () => result = capture.takePhotos(
+              context,
+              minCount: minCount,
+              maxCount: maxCount,
+            ),
             child: const Text('open'),
           ),
         ),
@@ -197,6 +202,19 @@ void main() {
       expect(processing.processed, ['/cache/raw.jpg']);
       expect(processing.quality, PhotoCaptureSettings.defaultQuality);
     });
+  });
+
+  testWidgets('closes by itself once maxCount photos are taken', (tester) async {
+    // Arrange
+    final result = await openCamera(tester, photoCapture(), maxCount: 1);
+
+    // Act
+    await tester.tap(find.bySemanticsLabel('Take photo'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(await result, ['/cache/raw.jpg']);
+    expect(find.bySemanticsLabel('Take photo'), findsNothing);
   });
 
   group('camera messages', () {

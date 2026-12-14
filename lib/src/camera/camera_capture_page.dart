@@ -85,7 +85,11 @@ class _CameraCapturePageState extends State<CameraCapturePage> with WidgetsBindi
           listeners: [
             BlocListener<CameraCaptureCubit, CameraCaptureState>(
               listenWhen: (previous, current) => previous.photos != current.photos,
-              listener: (context, state) => widget.onPhotosChanged?.call(state.photos),
+              listener: (context, state) {
+                widget.onPhotosChanged?.call(state.photos);
+                final maxCount = _cubit.maxCount;
+                if (maxCount != null && state.photos.length >= maxCount) _finish();
+              },
             ),
             BlocListener<CameraCaptureCubit, CameraCaptureState>(
               listenWhen: (previous, current) =>

@@ -382,6 +382,28 @@ void main() {
     expect(await file.exists(), isFalse);
   });
 
+  test('takes no more photos than maxCount, counting those still processed', () async {
+    // Arrange
+    cubit = CameraCaptureCubit(
+      camera: camera,
+      orientationTracker: orientation,
+      processPhoto: ProcessCapturedPhotoUseCase(processing),
+      maxCount: 1,
+      now: () => now,
+    );
+    await cubit.open();
+
+    // Act
+    await cubit.capture();
+    await cubit.capture();
+    processing.finish();
+    await pumpEventQueue();
+
+    // Assert
+    expect(processing.requests, hasLength(1));
+    expect(cubit.state.photos, ['/cache/raw_1.jpg']);
+  });
+
   test('finish waits for photos still being processed', () async {
     // Arrange
     await cubit.open();

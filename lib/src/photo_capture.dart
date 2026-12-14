@@ -73,11 +73,13 @@ class PhotoCapture {
   /// [minCount] is shown next to the count of photos taken (0 hides it). [onPhotosChanged] gets
   /// every photo taken so far as soon as one is added or removed, so the caller can keep a draft
   /// even if the app is killed while the camera is open. A photo removed in the camera is
-  /// deleted.
+  /// deleted. With [maxCount] the camera closes by itself once that many photos are taken, so
+  /// `maxCount: 1` takes a single photo.
   Future<List<String>> takePhotos(
     BuildContext context, {
     PhotoCaptureSettings settings = const PhotoCaptureSettings(),
     int minCount = 0,
+    int? maxCount,
     ValueChanged<List<String>>? onPhotosChanged,
   }) async {
     final camera = _camera();
@@ -86,6 +88,7 @@ class PhotoCapture {
       orientationTracker: _orientationTracker(),
       processPhoto: _processCaptured,
       settings: settings,
+      maxCount: maxCount,
     );
     final photos = await Navigator.of(context).push<List<String>>(
       MaterialPageRoute(
