@@ -16,7 +16,7 @@ needed):
 dependencies:
   photo_capture:
     git:
-      url: https://github.com/octomatica/photo_camera.git
+      url: https://github.com/octomatica/photo_capture.git
       ref: <commit of main>
 ```
 
