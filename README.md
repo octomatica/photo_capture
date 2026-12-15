@@ -9,7 +9,8 @@ Used by Field First (`octomatica/field_first_flutter`) and field1.pro (`octomati
 
 ## Add it
 
-The repository is private, so a host app depends on it by git and pins a commit:
+A host app depends on it by git and pins a commit (the repository is public, so no token is
+needed):
 
 ```yaml
 dependencies:
@@ -18,8 +19,6 @@ dependencies:
       url: https://github.com/octomatica/photo_camera.git
       ref: <commit of main>
 ```
-
-CI of a host app needs a token that can read this repository.
 
 ## Use it
 
