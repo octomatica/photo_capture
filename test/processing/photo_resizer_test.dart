@@ -86,6 +86,15 @@ void main() {
     return path;
   }
 
+  // A failed resize deletes its partial file with real file I/O, which
+  // pumpEventQueue does not wait for.
+  Future<void> waitForCalls(int count) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 5));
+    while (codec.calls.length < count && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
+
   Future<bool> resize(String path, {int clockwiseDegrees = 0}) =>
       resizer.resize(path, limit: _limit, clockwiseDegrees: clockwiseDegrees, quality: 60);
 
@@ -245,7 +254,7 @@ void main() {
     // Act
     final all = Future.wait([resize(first), resize(second), resize(third)]);
     for (var index = 0; index < 3; index++) {
-      await pumpEventQueue();
+      await waitForCalls(index + 1);
       expect(codec.calls, hasLength(index + 1));
       final completer = codec.pending[index];
       if (index == 0) {
