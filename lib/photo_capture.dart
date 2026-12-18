@@ -12,5 +12,7 @@ export 'src/photo_capture_settings.dart';
 export 'src/photo_capture_strings.dart';
 export 'src/photo_size_limit.dart';
 export 'src/processing/photo_processing_service.dart';
+export 'src/processing/photo_processing_service_impl.dart';
+export 'src/processing/photo_resizer.dart' show NativePhotoResizer, PhotoResizer;
 export 'src/viewer/custom_multi_image_provider.dart';
 export 'src/viewer/photo_viewer.dart';
