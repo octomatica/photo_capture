@@ -50,6 +50,9 @@ showPhotoViewer(context, CustomMultiImageProvider([for (final p in paths) FileIm
 - Errors are logged through `package:logging` (`severe` with error and stack trace); the host's
   root logger decides what reaches Sentry.
 - The camera removes a photo the user deletes in it from disk.
+- `PhotoProcessingServiceImpl(NativePhotoResizer())` is the pipeline `PhotoCapture` uses by
+  default. It is public so a host app can check it on a device with the platform codec: the
+  package has no example app to run integration tests in.
 
 ## Platform setup in the host app
 
