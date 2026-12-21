@@ -75,12 +75,19 @@ class PhotoCapture {
   /// even if the app is killed while the camera is open. A photo removed in the camera is
   /// deleted. With [maxCount] the camera closes by itself once that many photos are taken, so
   /// `maxCount: 1` takes a single photo.
+  ///
+  /// [onPhotoCaptured] gets the path of every frame right after the shutter, before it is
+  /// processed (processing rewrites the file at the same path, which [onPhotosChanged] then
+  /// reports). A host that must clean up after an app killed mid-series records it there: until
+  /// processing ends the frame is full size with its EXIF, and a frame that fails to process is
+  /// deleted by the camera and never reaches [onPhotosChanged].
   Future<List<String>> takePhotos(
     BuildContext context, {
     PhotoCaptureSettings settings = const PhotoCaptureSettings(),
     int minCount = 0,
     int? maxCount,
     ValueChanged<List<String>>? onPhotosChanged,
+    ValueChanged<String>? onPhotoCaptured,
   }) async {
     final camera = _camera();
     final cubit = CameraCaptureCubit(
@@ -89,6 +96,7 @@ class PhotoCapture {
       processPhoto: _processCaptured,
       settings: settings,
       maxCount: maxCount,
+      onCaptured: onPhotoCaptured,
     );
     final photos = await Navigator.of(context).push<List<String>>(
       MaterialPageRoute(
