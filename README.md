@@ -52,9 +52,11 @@ showPhotoViewer(context, CustomMultiImageProvider([for (final p in paths) FileIm
 - The camera removes a photo the user deletes in it from disk.
 - `onPhotoCaptured` gets each frame's path right after the shutter, before processing (the
   processed photo keeps that path). A frame that fails to process is deleted by the camera, with
-  the `<path>.resized.jpg` and `<path>.processing` files its processing writes next to it. A host
-  that must not leave full-size frames behind after an app kill records the paths there and
-  deletes them, with those two files, on the next start.
+  the `<path>.resized.jpg` and `<path>.processing` files its processing writes next to it, and so
+  is a frame still being taken or processed when the camera page is closed without "Done". A host
+  that must not leave full-size frames behind after an app kill records the paths there, drops
+  each one once `onPhotosChanged` reports it (that photo is kept) or once it has copied the photo
+  elsewhere, and deletes the rest, with those two files, on the next start.
 - `PhotoProcessingServiceImpl(NativePhotoResizer())` is the pipeline `PhotoCapture` uses by
   default. It is public so a host app can check it on a device with the platform codec: the
   package has no example app to run integration tests in.

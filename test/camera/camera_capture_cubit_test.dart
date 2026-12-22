@@ -398,6 +398,64 @@ void main() {
       ]);
     });
 
+    test('deletes a frame taken while the page is closed without Done', () async {
+      // Arrange
+      await cubit.open();
+      camera.pendingPicture = Completer<void>();
+      final capturing = cubit.capture();
+
+      // Act
+      final closing = cubit.close();
+      camera.pendingPicture!.complete();
+      await capturing;
+      await closing;
+      await pumpEventQueue();
+
+      // Assert
+      expect(captured, ['/cache/raw_1.jpg']);
+      expect(processing.requests, isEmpty);
+      expect(deleted, [
+        '/cache/raw_1.jpg',
+        '/cache/raw_1.jpg.resized.jpg',
+        '/cache/raw_1.jpg.processing',
+      ]);
+    });
+
+    test('deletes a frame still processed when the page is closed without Done', () async {
+      // Arrange
+      await cubit.open();
+      await cubit.capture();
+
+      // Act
+      await cubit.close();
+      processing.finish();
+      await pumpEventQueue();
+
+      // Assert
+      expect(cubit.state.photos, isEmpty);
+      expect(deleted, [
+        '/cache/raw_1.jpg',
+        '/cache/raw_1.jpg.resized.jpg',
+        '/cache/raw_1.jpg.processing',
+      ]);
+    });
+
+    test('Done keeps a photo processed before the page closes', () async {
+      // Arrange
+      await cubit.open();
+      await cubit.capture();
+
+      // Act
+      final finishing = cubit.finish();
+      processing.finish();
+      final photos = await finishing;
+      await cubit.close();
+
+      // Assert
+      expect(photos, ['/cache/raw_1.jpg']);
+      expect(deleted, isEmpty);
+    });
+
     test('keeps the files of a processed photo', () async {
       // Arrange
       await cubit.open();

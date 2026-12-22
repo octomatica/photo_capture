@@ -174,7 +174,8 @@ class CameraCaptureCubit extends Cubit<CameraCaptureState> {
       shutterReleased.complete();
     }
     _reportCaptured(path);
-    if (isClosed) return _deleteFrame(path);
+    // The page went away without "Done" (the host removed the route): nobody gets this frame.
+    if (_isClosing) return _deleteFrame(path);
 
     emit(state.copyWith(isCapturing: false, processingCount: state.processingCount + 1));
     await _process(path, orientation, capturedAt);
@@ -187,8 +188,10 @@ class CameraCaptureCubit extends Cubit<CameraCaptureState> {
       capturedAt: capturedAt,
       settings: _settings,
     );
-    if (result.isError()) await _deleteFrame(path);
-    if (isClosed) return;
+    // Closing without "Done": the photo is not returned to anyone, so it is deleted like a
+    // failed one. "Done" waits in [finish] for every photo before the page closes.
+    if (_isClosing || result.isError()) await _deleteFrame(path);
+    if (_isClosing) return;
     final processingCount = state.processingCount - 1;
     result.fold(
       (processed) => emit(
