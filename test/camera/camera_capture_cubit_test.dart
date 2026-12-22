@@ -126,6 +126,7 @@ void main() {
   late _FakeProcessing processing;
   late List<String> deleted;
   late CameraCaptureCubit cubit;
+  late List<String> captured;
   final now = DateTime(2026, 12, 1, 17);
 
   setUp(() {
@@ -133,11 +134,13 @@ void main() {
     orientation = _FakeOrientationTracker();
     processing = _FakeProcessing();
     deleted = [];
+    captured = [];
     cubit = CameraCaptureCubit(
       camera: camera,
       orientationTracker: orientation,
       processPhoto: ProcessCapturedPhotoUseCase(processing),
       deletePhoto: (path) async => deleted.add(path),
+      onCaptured: captured.add,
       now: () => now,
     );
   });
@@ -322,6 +325,174 @@ void main() {
       expect(cubit.state.failedCaptureCount, 1);
       expect(cubit.state.photos, isEmpty);
       expect(cubit.state.processingCount, 0);
+    });
+
+    test('reports the frame path right after the shutter, before processing', () async {
+      // Arrange
+      await cubit.open();
+
+      // Act
+      await cubit.capture();
+      await cubit.capture();
+      await pumpEventQueue();
+      final beforeProcessing = [...captured];
+      processing.finish();
+      await pumpEventQueue();
+
+      // Assert
+      expect(beforeProcessing, ['/cache/raw_1.jpg', '/cache/raw_2.jpg']);
+      expect(cubit.state.photos, hasLength(2));
+      expect(captured, beforeProcessing);
+    });
+
+    test('reports no path when the shutter fails', () async {
+      // Arrange
+      await cubit.open();
+      camera.takePictureError = StateError('busy');
+
+      // Act
+      await cubit.capture();
+
+      // Assert
+      expect(captured, isEmpty);
+    });
+
+    test('keeps taking photos when the capture callback throws', () async {
+      // Arrange
+      await cubit.close();
+      cubit = CameraCaptureCubit(
+        camera: camera,
+        orientationTracker: orientation,
+        processPhoto: ProcessCapturedPhotoUseCase(processing),
+        deletePhoto: (path) async => deleted.add(path),
+        onCaptured: (_) => throw StateError('host failed'),
+        now: () => now,
+      );
+      await cubit.open();
+
+      // Act
+      await cubit.capture();
+      processing.finish();
+      await pumpEventQueue();
+
+      // Assert
+      expect(cubit.state.photos, ['/cache/raw_1.jpg']);
+      expect(cubit.state.failedCaptureCount, 0);
+    });
+
+    test('deletes a frame that fails to process, with the temporary files next to it', () async {
+      // Arrange
+      await cubit.open();
+      processing.error = const FormatException('broken');
+
+      // Act
+      await cubit.capture();
+      processing.finish();
+      await pumpEventQueue();
+
+      // Assert
+      expect(deleted, [
+        '/cache/raw_1.jpg',
+        '/cache/raw_1.jpg.resized.jpg',
+        '/cache/raw_1.jpg.processing',
+      ]);
+    });
+
+    test('deletes a frame taken while the page is closed without Done', () async {
+      // Arrange
+      await cubit.open();
+      camera.pendingPicture = Completer<void>();
+      final capturing = cubit.capture();
+
+      // Act
+      final closing = cubit.close();
+      camera.pendingPicture!.complete();
+      await capturing;
+      await closing;
+      await pumpEventQueue();
+
+      // Assert
+      expect(captured, ['/cache/raw_1.jpg']);
+      expect(processing.requests, isEmpty);
+      expect(deleted, [
+        '/cache/raw_1.jpg',
+        '/cache/raw_1.jpg.resized.jpg',
+        '/cache/raw_1.jpg.processing',
+      ]);
+    });
+
+    test('deletes a frame still processed when the page is closed without Done', () async {
+      // Arrange
+      await cubit.open();
+      await cubit.capture();
+
+      // Act
+      await cubit.close();
+      processing.finish();
+      await pumpEventQueue();
+
+      // Assert
+      expect(cubit.state.photos, isEmpty);
+      expect(deleted, [
+        '/cache/raw_1.jpg',
+        '/cache/raw_1.jpg.resized.jpg',
+        '/cache/raw_1.jpg.processing',
+      ]);
+    });
+
+    test('Done keeps a photo processed before the page closes', () async {
+      // Arrange
+      await cubit.open();
+      await cubit.capture();
+
+      // Act
+      final finishing = cubit.finish();
+      processing.finish();
+      final photos = await finishing;
+      await cubit.close();
+
+      // Assert
+      expect(photos, ['/cache/raw_1.jpg']);
+      expect(deleted, isEmpty);
+    });
+
+    test('keeps the files of a processed photo', () async {
+      // Arrange
+      await cubit.open();
+
+      // Act
+      await cubit.capture();
+      processing.finish();
+      await pumpEventQueue();
+
+      // Assert
+      expect(deleted, isEmpty);
+    });
+
+    test('deletes a failed frame even when deleting one of its files fails', () async {
+      // Arrange
+      final attempts = <String>[];
+      cubit = CameraCaptureCubit(
+        camera: camera,
+        orientationTracker: orientation,
+        processPhoto: ProcessCapturedPhotoUseCase(processing),
+        deletePhoto: (path) async {
+          attempts.add(path);
+          if (path.endsWith('.resized.jpg')) throw const FileSystemException('busy');
+        },
+        now: () => now,
+      );
+      await cubit.open();
+      processing.error = const FormatException('broken');
+
+      // Act
+      await cubit.capture();
+      processing.finish();
+      await pumpEventQueue();
+
+      // Assert
+      expect(attempts, hasLength(3));
+      expect(cubit.state.failedCaptureCount, 1);
     });
   });
 

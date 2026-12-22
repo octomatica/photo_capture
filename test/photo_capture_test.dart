@@ -91,6 +91,7 @@ void main() {
     PhotoCapture capture, {
     int minCount = 0,
     int? maxCount,
+    ValueChanged<String>? onPhotoCaptured,
   }) async {
     late Future<List<String>> result;
     await tester.pumpWidget(
@@ -101,6 +102,7 @@ void main() {
               context,
               minCount: minCount,
               maxCount: maxCount,
+              onPhotoCaptured: onPhotoCaptured,
             ),
             child: const Text('open'),
           ),
@@ -202,6 +204,26 @@ void main() {
       expect(processing.processed, ['/cache/raw.jpg']);
       expect(processing.quality, PhotoCaptureSettings.defaultQuality);
     });
+  });
+
+  testWidgets('reports the frame path at the shutter, before processing', (tester) async {
+    // Arrange
+    final captured = <({String path, List<String> processed})>[];
+    final result = await openCamera(
+      tester,
+      photoCapture(),
+      maxCount: 1,
+      onPhotoCaptured: (path) => captured.add((path: path, processed: [...processing.processed])),
+    );
+
+    // Act
+    await tester.tap(find.bySemanticsLabel('Take photo'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(await result, ['/cache/raw.jpg']);
+    expect(captured.single.path, '/cache/raw.jpg');
+    expect(captured.single.processed, isEmpty);
   });
 
   testWidgets('closes by itself once maxCount photos are taken', (tester) async {

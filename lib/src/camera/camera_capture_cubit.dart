@@ -26,6 +26,9 @@ class CameraCaptureCubit extends Cubit<CameraCaptureState> {
 
   /// Most photos one session takes; null for no limit.
   final int? maxCount;
+
+  /// Gets the path of every frame right after the shutter, before it is processed.
+  final ValueChanged<String>? _onCaptured;
   final DateTime Function() _now;
 
   Future<void>? _opening;
@@ -52,8 +55,10 @@ class CameraCaptureCubit extends Cubit<CameraCaptureState> {
     PhotoCaptureSettings settings = const PhotoCaptureSettings(),
     DeletePhotoFile? deletePhoto,
     this.maxCount,
+    ValueChanged<String>? onCaptured,
     DateTime Function()? now,
   }) : _camera = camera,
+       _onCaptured = onCaptured,
        _orientationTracker = orientationTracker,
        _processPhoto = processPhoto,
        _deletePhoto = deletePhoto ?? _deleteFile,
@@ -168,7 +173,9 @@ class CameraCaptureCubit extends Cubit<CameraCaptureState> {
     } finally {
       shutterReleased.complete();
     }
-    if (isClosed) return;
+    _reportCaptured(path);
+    // The page went away without "Done" (the host removed the route): nobody gets this frame.
+    if (_isClosing) return _deleteFrame(path);
 
     emit(state.copyWith(isCapturing: false, processingCount: state.processingCount + 1));
     await _process(path, orientation, capturedAt);
@@ -181,7 +188,10 @@ class CameraCaptureCubit extends Cubit<CameraCaptureState> {
       capturedAt: capturedAt,
       settings: _settings,
     );
-    if (isClosed) return;
+    // Closing without "Done": the photo is not returned to anyone, so it is deleted like a
+    // failed one. "Done" waits in [finish] for every photo before the page closes.
+    if (_isClosing || result.isError()) await _deleteFrame(path);
+    if (_isClosing) return;
     final processingCount = state.processingCount - 1;
     result.fold(
       (processed) => emit(
@@ -189,6 +199,26 @@ class CameraCaptureCubit extends Cubit<CameraCaptureState> {
       ),
       (_) => _emitFailedCapture(processingCount: processingCount),
     );
+  }
+
+  void _reportCaptured(String path) {
+    try {
+      _onCaptured?.call(path);
+    } catch (e, st) {
+      _logger.severe('The capture callback failed for $path', e, st);
+    }
+  }
+
+  /// Deletes a frame that never became a photo, with the temporary files its processing writes
+  /// next to it, so a full-size frame with its EXIF is not left in the cache.
+  Future<void> _deleteFrame(String path) async {
+    for (final file in [path, '$path.resized.jpg', '$path.processing']) {
+      try {
+        await _deletePhoto(file);
+      } catch (e, st) {
+        _logger.severe('Failed to delete a frame that was not kept: $file', e, st);
+      }
+    }
   }
 
   void _emitFailedCapture({bool? isCapturing, int? processingCount}) => emit(
